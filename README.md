@@ -55,6 +55,8 @@ Replace the placeholder with your own key and keep the URL in `backend/.env`.
 | `GROQ_API_KEY` | For chat | Generates titles for new conversations. |
 | `COHERE_API_KEY` | For chat | Generates assistant responses. |
 | `TAVILY_URL` | For chat | Full Tavily remote MCP URL, including its API key query parameter. |
+| `FRONTEND_ORIGIN` | For split hosting | Exact HTTPS origin of the deployed static frontend, with no path or trailing slash. |
+| `VITE_API_ORIGIN` | For split hosting | Backend origin injected when building the frontend, such as `https://your-api.onrender.com`. |
 | `NODE_ENV`, `PORT` | No | Defaults to `development` and `5001`. |
 
 Keep all real credentials in `backend/.env`. The committed
@@ -106,13 +108,18 @@ server: {
 }
 ```
 
-There is **no CORS dependency or middleware**. If the backend port changes, update
-the target in [frontend/vite.config.js](./frontend/vite.config.js).
+Local development uses Vite's `/api` proxy, so the browser talks to one origin.
+If the backend port changes, update the target in
+[frontend/vite.config.js](./frontend/vite.config.js). For separate production
+origins, set `VITE_API_ORIGIN` on the static frontend and `FRONTEND_ORIGIN` on
+the API. The API allows credentialed CORS only from that exact frontend origin.
 
 - Access JWTs expire after 15 minutes and live only in Redux memory, not local or
   session storage. Reload restores the session through the refresh cookie.
-- Refresh JWTs expire after seven days. The HTTP-only cookie uses `SameSite=Strict`,
-  path `/api/v1/auth`, and `Secure` in production.
+- Refresh JWTs expire after seven days. The HTTP-only cookie uses
+  `SameSite=Strict` for same-origin hosting, or `SameSite=None` plus `Secure`
+  when `FRONTEND_ORIGIN` enables split-origin hosting. Its path is
+  `/api/v1/auth`.
 - One active refresh session per account. A new login replaces the previous one.
 - Rotation checks the stored token and uses an atomic compare-and-swap. Unique
   JWT IDs prevent identical same-second tokens. Old cookies cannot be replayed.
@@ -149,18 +156,31 @@ production build validate the JavaScript implementation.
 
 ## Production
 
-`npm run build` creates `frontend/dist`. Serve it with an HTTPS reverse proxy that:
+The backend is an API service; the frontend is a Vite static site. For separate
+Render services, use two custom subdomains on the same domain (for example
+`app.example.com` and `api.example.com`). The default `*.onrender.com` service
+domains are separate sites for browser-cookie purposes; third-party cookie
+blocking can prevent refresh sessions from working between them.
 
-1. Proxies `/api/*` to the Express API, without stripping the `/api` prefix.
-2. Serves the Vite output and falls back to `index.html` for frontend routes.
-3. Keeps the frontend and API on **the same origin**.
+1. Create a Render Web Service with build command `npm ci` and start command
+   `npm start -w backend`.
+2. Set the API environment variables in the Web Service: `NODE_ENV=production`,
+   `MONGODB_URI`, two distinct signing secrets, all three AI settings, and
+   `FRONTEND_ORIGIN` set to the Static Site's exact HTTPS origin.
+3. Create a Render Static Site from the same repository with build command
+   `npm ci && npm run build` and publish directory `frontend/dist`.
+4. Set `VITE_API_ORIGIN` in the Static Site's build environment to the API's
+   HTTPS origin, then redeploy. Add a `/*` to `/index.html` rewrite for client
+   routes such as `/login` and `/chat`.
 
-Set `NODE_ENV=production` in the backend environment, provide MongoDB and two
-strong secrets, and run `npm start`. The API does not serve frontend static files,
-and Vite's development proxy is not a production server. The start script reads
-`backend/.env`; infrastructure-provided variables take precedence.
-Before deploying behind a proxy, configure Express `trust proxy` for the actual
-trusted proxy topology so IP rate limiting is correct; do not blindly trust all proxies.
+The frontend API origin is public configuration, not a secret. Keep database
+credentials and provider keys only in the Web Service's environment settings.
+For same-origin hosting instead, route `/api/*` to the API and serve the frontend
+from the same HTTPS origin; leave `VITE_API_ORIGIN` and `FRONTEND_ORIGIN` unset.
+The Vite development proxy is not a production server. Locally, `dotenv` reads
+`backend/.env` when present. Before deploying behind a proxy, configure Express
+`trust proxy` for the actual trusted proxy topology so IP rate limiting is
+correct; do not blindly trust all proxies.
 
 ## Design
 

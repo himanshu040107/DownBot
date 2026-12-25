@@ -11,6 +11,21 @@ const nodeEnv = process.env.NODE_ENV || 'development';
 if (![ 'development', 'test', 'production' ].includes(nodeEnv)) {
   throw new Error('NODE_ENV must be development, test, or production');
 }
+const frontendOrigin = process.env.FRONTEND_ORIGIN?.trim() || null;
+if (frontendOrigin) {
+  try {
+    const parsedOrigin = new URL(frontendOrigin);
+    if (
+      parsedOrigin.origin !== frontendOrigin
+      || ![ 'http:', 'https:' ].includes(parsedOrigin.protocol)
+      || (nodeEnv === 'production' && parsedOrigin.protocol !== 'https:')
+    ) {
+      throw new Error();
+    }
+  } catch {
+    throw new Error('FRONTEND_ORIGIN must be an origin URL without a path; production origins must use HTTPS');
+  }
+}
 const port = Number(process.env.PORT || 5001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be 1-65535');
 if (!/^mongodb(\+srv)?:\/\/\S+$/.test(process.env.MONGODB_URI)) {
@@ -26,6 +41,7 @@ if (process.env.ACCESS_TOKEN_SECRET === process.env.REFRESH_TOKEN_SECRET) {
 export const env = Object.freeze({
   nodeEnv,
   port,
+  frontendOrigin,
   mongoUri: process.env.MONGODB_URI,
   accessTokenSecret: process.env.ACCESS_TOKEN_SECRET,
   refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET,

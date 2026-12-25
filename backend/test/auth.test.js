@@ -18,6 +18,7 @@ before(async () => {
   process.env.MONGODB_URI = database.getUri('downbot_test');
   process.env.ACCESS_TOKEN_SECRET = randomBytes(48).toString('hex');
   process.env.REFRESH_TOKEN_SECRET = randomBytes(48).toString('hex');
+  process.env.FRONTEND_ORIGIN = 'https://frontend.example.test';
   process.env.GROQ_API_KEY = '';
   process.env.COHERE_API_KEY = '';
   process.env.TAVILY_URL = '';
@@ -64,6 +65,24 @@ test('register hashes password, normalizes email, and sets a private refresh coo
   assert.notEqual(stored.password, input.password);
   assert.equal(await stored.comparePassword(input.password), true);
   assert.equal(stored.refreshToken, undefined);
+});
+
+test('CORS allows credentials only from the configured frontend origin', async () => {
+  const allowed = await request(app)
+    .options(`${path}/refresh`)
+    .set('Origin', 'https://frontend.example.test')
+    .set('Access-Control-Request-Method', 'POST')
+    .set('Access-Control-Request-Headers', 'content-type')
+    .expect(204);
+  assert.equal(allowed.headers['access-control-allow-origin'], 'https://frontend.example.test');
+  assert.equal(allowed.headers['access-control-allow-credentials'], 'true');
+
+  const denied = await request(app)
+    .options(`${path}/refresh`)
+    .set('Origin', 'https://untrusted.example')
+    .set('Access-Control-Request-Method', 'POST')
+    .expect(403);
+  assert.equal(denied.body.message, 'Origin not allowed');
 });
 
 test('registration rejects invalid fields, bcrypt truncation, and duplicate accounts', async () => {

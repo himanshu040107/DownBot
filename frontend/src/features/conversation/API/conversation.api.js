@@ -1,4 +1,6 @@
-const BASE_URL = '/api/v1/conversation';
+import { API_BASE_URL } from '../../../app/apiBase.js';
+
+const BASE_URL = `${API_BASE_URL}/conversation`;
 
 export class ConversationApiError extends Error {
   constructor(message, status = null) {

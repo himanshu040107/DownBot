@@ -5,8 +5,8 @@ the project root, copy `backend/.env.example` to `backend/.env`, configure
 MongoDB and distinct 32+ character token secrets, then run
 `npm run dev -w backend` from the root.
 `npm start -w backend` runs without watch mode. MongoDB connects before HTTP starts.
-Authentication works without AI settings. Chat additionally requires `GROQ_API_KEY`,
-`COHERE_API_KEY`, and `TAVILY_URL`; see the root README for setup.
+Authentication works without AI settings. Chat additionally requires
+`GROQ_API_KEY`, `COHERE_API_KEY`, and `TAVILY_URL`; see the root README for setup.
 
 Use the [frontend Vite proxy](../frontend/vite.config.js) for development:
 
@@ -18,8 +18,14 @@ server: {
 }
 ```
 
-No CORS is needed. Production requires HTTPS and a same-origin reverse proxy.
-See the [root README](../README.md) for full setup and deployment prerequisites.
+Local development uses the Vite proxy, so no CORS configuration is needed.
+For a separately hosted frontend, set `FRONTEND_ORIGIN` to its exact HTTPS
+origin. The API enables credentialed CORS only for that origin and uses secure
+`SameSite=None` refresh cookies in production. Set `VITE_API_ORIGIN` to the API
+origin when building the static frontend. With separate Render services, use
+custom frontend and API subdomains on the same registrable domain; the default
+`*.onrender.com` hostnames may be treated as third-party sites, and browsers can
+block their cookies. See the [root README](../README.md) for deployment steps.
 
 ## Conversations
 

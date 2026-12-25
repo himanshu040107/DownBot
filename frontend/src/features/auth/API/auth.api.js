@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../../../app/apiBase.js';
 
 export function getApiError(error) {
   if (axios.isAxiosError(error)) {
@@ -16,7 +17,7 @@ export function getApiError(error) {
 }
 
 export function createAuthApi({ getAccessToken, onSession, onExpired }) {
-  const options = { baseURL: '/api/v1/auth', withCredentials: true, timeout: 15000 };
+  const options = { baseURL: `${API_BASE_URL}/auth`, withCredentials: true, timeout: 15000 };
   const client = axios.create(options);
   const protectedClient = axios.create(options);
   let refreshPromise = null;
