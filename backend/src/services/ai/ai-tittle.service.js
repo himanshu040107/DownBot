@@ -17,6 +17,7 @@ const titleSchema = z.object({
 export async function generateTitle(message) {
     const model = new ChatGroq({
       model: 'qwen/qwen3.8-27b',
+      maxTokens: 128,
       apiKey: env.GROQ_API_KEY,
     }).withStructuredOutput(titleSchema);
     const systemMessage = new SystemMessage(`
